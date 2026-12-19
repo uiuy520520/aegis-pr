@@ -1,0 +1,8 @@
+const sections=['dependencies','devDependencies','optionalDependencies','peerDependencies'];
+function validName(name){return /^(?:@[a-z0-9._~-]+\/)?[a-z0-9._~-]+$/i.test(name)}
+function resolve(packages,from,name){let dir=from;for(;;){const candidate=(dir?dir+'/':'')+'node_modules/'+name;if(Object.hasOwn(packages,candidate))return candidate;if(!dir)break;dir=dir.includes('/')?dir.slice(0,dir.lastIndexOf('/')):''}return null}
+export function classifyLock(packages){const evidence=new Map(),unresolved=[],queue=[],visited=new Set(),scheduled=new Set();
+ function links(from,item,role){for(const section of sections){const deps=item?.[section];if(!deps||typeof deps!=='object'||Array.isArray(deps))continue;for(const [name,range] of Object.entries(deps)){if(!validName(name)||typeof range!=='string'){unresolved.push({from,section,reason:'invalid_declaration'});continue}const target=resolve(packages,from,name);if(!target||packages[target]?.link){unresolved.push({from,section,package:name,reason:target?'linked_entry':'not_resolved'});continue}const prev=evidence.get(target)??{direct:[],transitive:[]};const refs=prev[role];if(refs.length<20)refs.push({from,section,package:name});evidence.set(target,prev);if(!scheduled.has(target)){scheduled.add(target);queue.push(target)}}}}
+ for(const [path,record] of Object.entries(packages)){if(path===''||(!/(^|\/)node_modules\//.test(path)&&record&&!record.link))links(path,record,'direct')}
+ for(let i=0;i<queue.length;i++){const from=queue[i];if(visited.has(from))continue;visited.add(from);links(from,packages[from],'transitive')}
+ return {evidence,unresolved};}

@@ -1,0 +1,41 @@
+{
+  "name": "aegis-pr-research",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run-tests.mjs"
+  },
+  "bin": {
+    "aegis-pr": "./cli.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "typescript": "5.9.3"
+  },
+  "files": [
+    "action.yml",
+    "cli.mjs",
+    "core.mjs",
+    "sarif.mjs",
+    "ai-explain.mjs",
+    "init-workflow.mjs",
+    "osv-local.mjs",
+    "markdown-report.mjs",
+    "evaluate.mjs",
+    "reference-builder.mjs",
+    "annotation.mjs",
+    "local-scan.mjs",
+    "ast-scan.mjs",
+    "secret-scan.mjs",
+    "dependency-local.mjs",
+    "lock-entries.mjs",
+    "lock-graph.mjs",
+    "review.mjs",
+    "README.md",
+    "doctor.mjs",
+    "cross-file.mjs"
+  ]
+}

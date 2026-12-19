@@ -1,0 +1,32 @@
+﻿name: Aegis PR verification
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out reviewed commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run Aegis PR
+        id: aegis
+        uses: ./
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.sha }}
+          head: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify generated reports
+        env:
+          REPORT_JSON: ${{ steps.aegis.outputs.json-path }}
+          REPORT_SARIF: ${{ steps.aegis.outputs.sarif-path }}
+          REPORT_MD: ${{ steps.aegis.outputs.markdown-path }}
+        run: |
+          test -s "$REPORT_JSON"
+          test -s "$REPORT_SARIF"
+          test -s "$REPORT_MD"
+          node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync(process.env.REPORT_JSON,"utf8")),b=JSON.parse(fs.readFileSync(process.env.REPORT_SARIF,"utf8"));if(a.findings.length!==b.runs[0].results.length)process.exit(1);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Aegis generated three reports. Candidates: "+a.findings.length+". Human review is required.\n");'

@@ -1,0 +1,42 @@
+name: Aegis PR research scan
+description: Generate local, unreviewed candidate JSON and SARIF reports without publishing.
+inputs:
+  base:
+    description: Base commit SHA or Git ref available in the checked-out repository.
+    required: true
+  head:
+    description: Head commit SHA or Git ref available in the checked-out repository.
+    required: true
+outputs:
+  json-path:
+    description: Path to the locally generated JSON report.
+    value: ${{ steps.scan.outputs.json-path }}
+  sarif-path:
+    description: Path to the locally generated SARIF report; not uploaded.
+    value: ${{ steps.scan.outputs.sarif-path }}
+  markdown-path:
+    description: Path to the local Markdown report; not uploaded.
+    value: ${{ steps.scan.outputs.markdown-path }}
+runs:
+  using: composite
+  steps:
+    - name: Install pinned analysis dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - name: Scan checked-out repository
+      id: scan
+      shell: bash
+      env:
+        AEGIS_ACTION_PATH: ${{ github.action_path }}
+        AEGIS_BASE: ${{ inputs.base }}
+        AEGIS_HEAD: ${{ inputs.head }}
+      run: |
+        set -euo pipefail
+        report_dir="$(mktemp -d "${RUNNER_TEMP}/aegis-pr.XXXXXX")"
+        node "$AEGIS_ACTION_PATH/cli.mjs" scan "$AEGIS_BASE" "$AEGIS_HEAD" "$report_dir/report.json"
+        node "$AEGIS_ACTION_PATH/cli.mjs" sarif "$report_dir/report.json" "$report_dir/report.sarif"
+        node "$AEGIS_ACTION_PATH/cli.mjs" markdown "$report_dir/report.json" "$report_dir/report.md"
+        printf 'json-path=%s\n' "$report_dir/report.json" >> "$GITHUB_OUTPUT"
+        printf 'sarif-path=%s\n' "$report_dir/report.sarif" >> "$GITHUB_OUTPUT"
+        printf 'markdown-path=%s\n' "$report_dir/report.md" >> "$GITHUB_OUTPUT"

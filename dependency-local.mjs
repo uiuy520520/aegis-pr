@@ -1,0 +1,29 @@
+import {execFileSync} from 'node:child_process';
+const sections=['dependencies','devDependencies','optionalDependencies','peerDependencies'];
+const exact=/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+function readManifest(cwd,sha,path){try{return {status:'ok',value:JSON.parse(execFileSync('git',['show',`${sha}:${path}`],{cwd,encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe'],maxBuffer:4*1024*1024}))}}catch(e){const message=String(e.stderr??e.message);return {status:/does not exist in|exists on disk, but not in|does not exist in/i.test(message)?'not_found':'unavailable_or_invalid'}}}
+function declarations(obj){const m=new Map();for(const section of sections){const values=obj?.[section];if(values===undefined)continue;if(!values||typeof values!=='object'||Array.isArray(values))throw Error(`invalid ${section}`);for(const [name,range] of Object.entries(values)){if(typeof range!=='string')throw Error('invalid dependency declaration');m.set(`${section}:${name}`,{section,name,range})}}return m}
+function resolveNpmLock(cwd,sha,manifest,dep){
+ const parts=manifest.split('/');parts.pop();
+ for(let depth=parts.length;depth>=0;depth--){
+  const prefix=parts.slice(0,depth).join('/');const importer=parts.slice(depth).join('/');
+  for(const file of ['npm-shrinkwrap.json','package-lock.json']){
+   const path=(prefix?prefix+'/':'')+file;const lock=readManifest(cwd,sha,path);
+   if(lock.status==='not_found')continue;
+   if(lock.status!=='ok')return {version:null,source:null,lockfile:path,status:'lockfile_unavailable'};
+   const data=lock.value;if(![2,3].includes(data?.lockfileVersion)||!data.packages)return {version:null,source:null,lockfile:path,status:'unsupported_lockfile'};
+   const root=data.packages[importer];
+   if(root?.[dep.section]?.[dep.name]!==dep.range)return {version:null,source:null,lockfile:path,status:'manifest_lock_mismatch'};
+   let sub=importer?importer.split('/'):[];
+   for(;;){const key=(sub.length?sub.join('/')+'/':'')+'node_modules/'+dep.name;const entry=data.packages[key];if(entry){if(entry.link||!exact.test(entry.version??'')||(entry.name&&entry.name!==dep.name))return {version:null,source:null,lockfile:path,status:'unsupported_lock_entry'};return {version:entry.version,source:'npm_lockfile',lockfile:path,lock_entry:key,status:'resolved_lockfile'};}if(!sub.length)break;sub.pop();}
+   return {version:null,source:null,lockfile:path,status:'lock_entry_missing'};
+  }
+ }
+ return {version:null,source:null,lockfile:null,status:'lockfile_not_found'};
+}
+export function inspectDependencies(cwd,base,head,paths){const manifests=paths.filter(p=>/(^|\/)package\.json$/i.test(p));const locks=paths.filter(p=>/(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/i.test(p));const results=[],changes=[],unresolved=[];
+ const npmLocks=locks.filter(p=>/(^|\/)(package-lock\.json|npm-shrinkwrap\.json)$/i.test(p));
+ let treeStatus='not_needed';
+ if(npmLocks.length){try{const files=execFileSync('git',['ls-tree','-r','--name-only','-z',head],{cwd,encoding:'utf8',windowsHide:true,maxBuffer:32*1024*1024}).split('\0').filter(Boolean);for(const path of files){if(!/(^|\/)package\.json$/.test(path)||/(^|\/)node_modules\//.test(path))continue;if(npmLocks.some(lock=>{const dir=lock.includes('/')?lock.slice(0,lock.lastIndexOf('/')+1):'';return path.startsWith(dir)})&&!manifests.includes(path))manifests.push(path)}treeStatus='enumerated';}catch{treeStatus='incomplete'}}
+ for(const path of manifests){const old=readManifest(cwd,base,path),next=readManifest(cwd,head,path);if(next.status==='not_found'){results.push({path,status:'removed'});continue}if(next.status!=='ok'||!['ok','not_found'].includes(old.status)){results.push({path,status:'incomplete',base:old.status,head:next.status});continue}try{const before=declarations(old.value),after=declarations(next.value);for(const [key,x] of after){const prev=before.get(key);const declarationChanged=!prev||prev.range!==x.range;let locked=null,previousLock=null;if(declarationChanged||npmLocks.length){locked=resolveNpmLock(cwd,head,path,x);if(prev)previousLock=resolveNpmLock(cwd,base,path,prev);}const lockAffected=!!(locked&&npmLocks.includes(locked.lockfile))||!!(previousLock&&npmLocks.includes(previousLock.lockfile));const lockChanged=lockAffected&&previousLock?.version&&locked?.version&&previousLock.version!==locked.version;if(declarationChanged||lockChanged){const noLock=locked.status==='lockfile_not_found';const fallback=noLock&&exact.test(x.range);changes.push({manifest:path,section:x.section,package:x.name,change_type:declarationChanged?'declaration_changed':'locked_version_changed',old_declared:prev?.range??null,new_declared:x.range,old_resolved_version:previousLock?.version??null,resolved_version:locked.version??(fallback?x.range:null),resolution:locked.source??(fallback?'exact_manifest':'unresolved'),lockfile:locked.lockfile,lock_entry:locked.lock_entry??null,lock_status:locked.status,advisory_status:'not_checked',verdict:'needs_context'})}else if(lockAffected&&(!locked?.version||!previousLock?.version)){unresolved.push({manifest:path,section:x.section,package:x.name,base_status:previousLock?.status??'no_base',head_status:locked?.status??'no_head'})}}results.push({path,status:'compared'})}catch{results.push({path,status:'invalid_dependency_declaration'})}}
+return {status:'offline_inventory_only',manifests:results,changed_direct_dependencies:changes,changed_lockfiles:locks,lockfile_manifest_enumeration:treeStatus,unresolved_lock_comparisons:unresolved,limitations:['No vulnerability advisory lookup is performed.','Only direct dependencies in npm v2/v3 lockfiles are compared; version-range compatibility and transitive changes are not analyzed.','Dependencies removed or relocated in a renamed manifest are not analyzed as removals.']}}

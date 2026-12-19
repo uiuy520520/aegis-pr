@@ -1,0 +1,7 @@
+﻿const allowed=new Set(['true_positive','false_positive','noise','needs_context']);
+function index(rows,name){if(!Array.isArray(rows))throw Error(`${name} must be an array`);const out=new Map();for(const r of rows){if(typeof r?.finding_id!=='string'||!r.finding_id.trim()||!allowed.has(r.verdict))throw Error(`${name}: invalid finding_id or verdict`);if(out.has(r.finding_id))throw Error(`${name}: duplicate finding_id`);out.set(r.finding_id,r.verdict)}return out}
+export function evaluate(gold,predictions){
+ const g=index(gold,'reference'),p=index(predictions,'predictions');let tp=0,fp=0,fn=0,tn=0;const unknown=[],missing=[];
+ for(const [id,v] of g){if(v==='needs_context'){unknown.push(id);continue}if(!p.has(id)){missing.push(id);continue}const predicted=p.get(id);if(predicted==='needs_context'){unknown.push(id);continue}if(v==='true_positive'){if(predicted==='true_positive')tp++;else fn++}else if(predicted==='true_positive')fp++;else tn++}
+ return {scope:'matched determinate records only',reference_count:g.size,prediction_count:p.size,matched_determinate:tp+fp+fn+tn,confusion:{tp,fp,fn,tn},precision:tp+fp?tp/(tp+fp):null,recall:tp+fn?tp/(tp+fn):null,false_positive_rate:fp+tn?fp/(fp+tn):null,missing_predictions:missing,needs_context:unknown,extra_predictions:[...p.keys()].filter(id=>!g.has(id)),limitations:['Reference quality and annotator independence are not verified.','No metric is evidence of production performance without a representative independently adjudicated dataset.']};
+}
