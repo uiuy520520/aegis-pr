@@ -75,6 +75,8 @@ node collect-screened.mjs
 
 `node cli.mjs evaluate reference.jsonl predictions.jsonl evaluation.json` 計算二元 TP、FP、FN、TN 與 precision、recall 和 false-positive rate。兩個輸入均為 JSONL，每行至少有 `finding_id` 與 `verdict`；允許 true_positive、false_positive、noise、needs_context。false_positive 與 noise 在二元比較中均歸為非正例，needs_context 不納入計算；缺少預測與額外預測另行列出。指標只涵蓋兩方都有明確判定的紀錄，不能視為整體資料的召回率；標註來源與獨立性需另外查證。輸出不覆寫。
 
+結果另列 `coverage` 和 `recall_bounds_for_reference`。覆蓋率只針對參考資料中已有明確判定的項目；上下限分別假設尚未評測的已知正例全部漏掉或全部命中，不涵蓋參考資料尚未判定的項目，也不是正式產品績效。
+
 此工作區已複製可讀取的 raw、context 與依賴快照；兩份 raw 快照遭 Windows 防護攔截而缺失，第三方 worktree 尚未複製。依賴這些缺失資料的重建不能視為完整。一般 scan 不自動執行 OSV，不能宣稱已完整涵蓋新增依賴風險。
 
 ## 直接依賴與 npm lockfile
