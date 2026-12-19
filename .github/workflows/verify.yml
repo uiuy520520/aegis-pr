@@ -1,4 +1,4 @@
-﻿name: Aegis PR verification
+name: Aegis PR verification
 on:
   pull_request:
   workflow_dispatch:
@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out reviewed commit
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -30,3 +30,15 @@ jobs:
           test -s "$REPORT_SARIF"
           test -s "$REPORT_MD"
           node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync(process.env.REPORT_JSON,"utf8")),b=JSON.parse(fs.readFileSync(process.env.REPORT_SARIF,"utf8"));if(a.findings.length!==b.runs[0].results.length)process.exit(1);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Aegis generated three reports. Candidates: "+a.findings.length+". Human review is required.\n");'
+
+      - name: Retain synthetic verification reports
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'verify/action-pr' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: aegis-verification-reports
+          path: |
+            ${{ steps.aegis.outputs.json-path }}
+            ${{ steps.aegis.outputs.sarif-path }}
+            ${{ steps.aegis.outputs.markdown-path }}
+          retention-days: 3
+          if-no-files-found: error
