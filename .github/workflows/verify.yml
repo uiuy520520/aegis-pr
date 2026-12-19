@@ -20,8 +20,8 @@ jobs:
         with:
           base: ${{ github.event.pull_request.base.sha || github.sha }}
           head: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Test evaluation coverage
-        run: node --test evaluate.test.mjs
+      - name: Test analysis and evaluation
+        run: node --test evaluate.test.mjs cross-file.test.mjs
       - name: Verify generated reports
         env:
           REPORT_JSON: ${{ steps.aegis.outputs.json-path }}
