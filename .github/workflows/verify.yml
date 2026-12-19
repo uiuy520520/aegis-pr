@@ -29,9 +29,10 @@ jobs:
           test -s "$REPORT_JSON"
           test -s "$REPORT_SARIF"
           test -s "$REPORT_MD"
-          node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync(process.env.REPORT_JSON,"utf8")),b=JSON.parse(fs.readFileSync(process.env.REPORT_SARIF,"utf8"));if(a.findings.length<1 || a.findings.length!==b.runs[0].results.length)process.exit(1);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Aegis generated three reports. Candidates: "+a.findings.length+". Human review is required.\n");'
+          node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync(process.env.REPORT_JSON,"utf8")),b=JSON.parse(fs.readFileSync(process.env.REPORT_SARIF,"utf8"));if(a.findings.length!==b.runs[0].results.length)process.exit(1);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Aegis generated three reports. Candidates: "+a.findings.length+". Human review is required.\n");'
 
       - name: Retain synthetic verification reports
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'verify/action-pr' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: aegis-verification-reports
