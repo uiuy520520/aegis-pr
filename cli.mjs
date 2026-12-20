@@ -14,6 +14,7 @@ import { toMarkdown } from "./markdown-report.mjs";
 import { evaluate } from "./evaluate.mjs";
 import { buildReference } from "./reference-builder.mjs";
 import { writePacket, buildPacketReference } from "./review-packet.mjs";
+import { writeResearchPacket } from "./research-packet.mjs";
 import { scanGit } from "./local-scan.mjs";
 import { createReview } from "./review.mjs";
 import { diagnose } from "./doctor.mjs";
@@ -39,6 +40,28 @@ try {
     console.log(
       JSON.stringify(
         createReview(process.cwd(), a[0], a[1], a[2], language),
+        null,
+        2,
+      ),
+    );
+  } else if (cmd === "research-packet") {
+    if (a.length !== 6)
+      throw Error(
+        "Usage: research-packet prs.jsonl candidates.jsonl snapshot-audit.json reviewer1 reviewer2 new-directory",
+      );
+    const read = (p) =>
+      readFileSync(p, "utf8").split(/\r?\n/).filter(Boolean).map(JSON.parse);
+    const audit = JSON.parse(readFileSync(a[2], "utf8"));
+    console.log(
+      JSON.stringify(
+        writeResearchPacket(
+          process.cwd(),
+          read(a[0]),
+          read(a[1]),
+          audit,
+          [a[3], a[4]],
+          a[5],
+        ),
         null,
         2,
       ),
@@ -221,7 +244,7 @@ try {
     );
   } else
     console.log(
-      "用法：node cli.mjs doctor\n       node cli.mjs review <base> <head> <new-output-directory>\n       node cli.mjs review-packet <scan.json> <reviewer1> <reviewer2> <new-directory>\n       node cli.mjs packet-reference <manifest.json> <first.jsonl> <second.jsonl> <decisions.jsonl|-> <output.json>\n       node cli.mjs reference <first.jsonl> <second.jsonl> <decisions.jsonl|-> <output.json>\n       node cli.mjs ai-verify <scan.json> <explanation.json>\n       node cli.mjs ai-preview <scan.json> <index>\n       node cli.mjs ai-explain <scan.json> <index> <output.json>\n       node cli.mjs ai-markdown <explanation.json> <output.md>\n       node cli.mjs init <owner/repo@sha>\n       node cli.mjs osv <scan.json> <output.json>\n       node cli.mjs evaluate <reference.jsonl> <predictions.jsonl> <output.json>\n       node cli.mjs markdown <scan.json> <output.md>\n       node cli.mjs sarif <scan.json> <output.sarif>\n       node cli.mjs scan <base> [head] [output.json]\n       node cli.mjs search [數量] [output.jsonl]\n       node cli.mjs collect owner/repo number [output.json]",
+      "用法：node cli.mjs doctor\n       node cli.mjs review <base> <head> <new-output-directory>\n       node cli.mjs research-packet <prs.jsonl> <candidates.jsonl> <snapshot-audit.json> <reviewer1> <reviewer2> <new-directory>\n       node cli.mjs review-packet <scan.json> <reviewer1> <reviewer2> <new-directory>\n       node cli.mjs packet-reference <manifest.json> <first.jsonl> <second.jsonl> <decisions.jsonl|-> <output.json>\n       node cli.mjs reference <first.jsonl> <second.jsonl> <decisions.jsonl|-> <output.json>\n       node cli.mjs ai-verify <scan.json> <explanation.json>\n       node cli.mjs ai-preview <scan.json> <index>\n       node cli.mjs ai-explain <scan.json> <index> <output.json>\n       node cli.mjs ai-markdown <explanation.json> <output.md>\n       node cli.mjs init <owner/repo@sha>\n       node cli.mjs osv <scan.json> <output.json>\n       node cli.mjs evaluate <reference.jsonl> <predictions.jsonl> <output.json>\n       node cli.mjs markdown <scan.json> <output.md>\n       node cli.mjs sarif <scan.json> <output.sarif>\n       node cli.mjs scan <base> [head] [output.json]\n       node cli.mjs search [數量] [output.jsonl]\n       node cli.mjs collect owner/repo number [output.json]",
     );
 } catch (e) {
   console.error(`錯誤：${e.message}`);

@@ -74,6 +74,11 @@ function packetContent(report, reviewers) {
 
 export function createPacket(report, reviewers) {
   const content = packetContent(report, reviewers);
+  return createPacketFromContent(content);
+}
+
+export function createPacketFromContent(content) {
+  const reviewers = content.reviewers;
   const packet_id = hash(content);
   const manifest = {
     ...content,
@@ -113,7 +118,13 @@ export function createPacket(report, reviewers) {
 export function writePacket(cwd, report, reviewers, destination) {
   if (typeof destination !== "string" || !destination)
     throw Error("A new output directory is required");
-  const { manifest, templates } = createPacket(report, reviewers);
+  return writePacketFiles(cwd, createPacket(report, reviewers), destination);
+}
+
+export function writePacketFiles(cwd, { manifest, templates }, destination) {
+  if (typeof destination !== "string" || !destination)
+    throw Error("A new output directory is required");
+  const reviewers = manifest.reviewers;
   const dir = resolve(cwd, destination);
   mkdirSync(dir);
   writeFileSync(
@@ -137,19 +148,31 @@ export function writePacket(cwd, report, reviewers, destination) {
 export function buildPacketReference(manifest, first, second, decisions = []) {
   if (
     !manifest ||
-    manifest.schema_version !== "1" ||
+    !["1", "research-1"].includes(manifest.schema_version) ||
     !Array.isArray(manifest.reviewers) ||
     !Array.isArray(manifest.candidates)
   )
     throw Error("Invalid packet manifest");
-  const content = {
-    schema_version: manifest.schema_version,
-    base_sha: manifest.base_sha,
-    merge_base_sha: manifest.merge_base_sha,
-    head_sha: manifest.head_sha,
-    reviewers: manifest.reviewers,
-    candidates: manifest.candidates,
-  };
+  const content =
+    manifest.schema_version === "1"
+      ? {
+          schema_version: manifest.schema_version,
+          base_sha: manifest.base_sha,
+          merge_base_sha: manifest.merge_base_sha,
+          head_sha: manifest.head_sha,
+          reviewers: manifest.reviewers,
+          candidates: manifest.candidates,
+        }
+      : {
+          schema_version: manifest.schema_version,
+          reviewers: manifest.reviewers,
+          prs: manifest.prs,
+          candidates: manifest.candidates,
+          snapshot_audit_created_at: manifest.snapshot_audit_created_at,
+          scope: manifest.scope,
+        };
+  if (manifest.schema_version === "research-1" && !Array.isArray(manifest.prs))
+    throw Error("Invalid research packet PRs");
   if (hash(content) !== manifest.packet_id)
     throw Error("Packet manifest integrity mismatch");
   if (
@@ -181,8 +204,9 @@ export function buildPacketReference(manifest, first, second, decisions = []) {
   return {
     ...result,
     packet_id: manifest.packet_id,
-    base_sha: manifest.base_sha,
-    head_sha: manifest.head_sha,
+    ...(manifest.schema_version === "1"
+      ? { base_sha: manifest.base_sha, head_sha: manifest.head_sha }
+      : { pr_count: manifest.prs.length }),
     not_reviewed_by_either: manifest.candidates
       .filter((x) => !reviewed.has(x.finding_id))
       .map((x) => x.finding_id),
