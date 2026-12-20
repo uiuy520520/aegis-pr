@@ -21,7 +21,13 @@ jobs:
           base: ${{ github.event.pull_request.base.sha || github.sha }}
           head: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Test analysis and evaluation
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run test suite
         run: npm test
+      - name: Check code quality
+        run: |
+          npm run lint
+          npm run format:check
       - name: Verify generated reports
         env:
           REPORT_JSON: ${{ steps.aegis.outputs.json-path }}
@@ -44,3 +50,24 @@ jobs:
             ${{ steps.aegis.outputs.markdown-path }}
           retention-days: 3
           if-no-files-found: error
+  sarif-ingestion:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Check out selected commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Generate explicitly synthetic SARIF
+        run: |
+          node --input-type=module -e 'import {toSarif} from "./sarif.mjs"; import {writeFileSync} from "node:fs"; const s=toSarif({analysis_status:"heuristic_candidates_only",findings:[{hunk:{file_path:"verification/fixture.ts"},finding:{rule_id:"aegis.synthetic_verification",evidence_lines:[1]}}]}); s.runs[0].tool.driver.rules[0].shortDescription.text="Synthetic verification only"; s.runs[0].results[0].message.text="Synthetic test result; not a security finding."; writeFileSync(process.env.RUNNER_TEMP+"/aegis-synthetic.sarif",JSON.stringify(s));'
+      - name: Upload and wait for GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@1ae25a2e63a270ed588caaa7e9f2d4e9e29179c2
+        with:
+          sarif_file: ${{ runner.temp }}/aegis-synthetic.sarif
+          category: aegis-synthetic-verification
+          wait-for-processing: true
