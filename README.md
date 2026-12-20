@@ -21,6 +21,14 @@ node cli.mjs review BASE HEAD review-output --lang zh
 
 已有 JSON 報告時，可執行 `node cli.mjs markdown scan.json report.md --lang en`；輸出檔不得已存在。
 
+## 雙人審查與仲裁
+
+對有候選的掃描 JSON 執行 `node cli.mjs review-packet review-output/report.json reviewer_a reviewer_b review-packet`。新目錄會包含 `manifest.json` 和兩份空白 JSONL 範本。清單記錄 Git 版本、候選路徑和行號，不包含程式片段；路徑本身仍可能敏感。範本不包含另一位審查者的判斷，請分別交給兩人獨立填寫，並各自取得需要的程式及執行環境脈絡。
+
+每筆記錄需填入 `annotator_kind` 為 `human`、`verdict`（`true_positive`、`false_positive`、`noise` 或 `needs_context`）、`verdict_reason`、至少一個 HTTPS `evidence_urls` 與有效 `reachability`（`reachable`、`unreachable`、`unknown`）；`severity` 和 `exploitability` 可為 null。`true_positive` 和 `noise` 另有必要欄位；驗證未通過時程式會列出缺少的欄位。不要將兩人的結果預先互相揭露。
+
+完成後執行 `node cli.mjs packet-reference review-packet/manifest.json first.jsonl second.jsonl - reference.json`。輸出會列出意見不一致、僅一人審查及兩人都未審查的項目。若有分歧，第三人需以相同 `packet_id`、不同 `annotator_id` 填寫僅含分歧項目的 JSONL，再以該檔案取代上述 `-` 執行並使用新的輸出檔名。所有結果均為暫定參考；指紋僅檢查清單是否一致，不能證明標註者身分、獨立性或真實性。離線或非公開證據目前需另行管理，驗證器仍要求 HTTPS 證據連結。
+
 ## GitHub Action
 
 Action 接受 `base`、`head` 與可選的 `language`（`zh` 或 `en`），輸出 `json-path`、`sarif-path` 和 `markdown-path`。報告留在執行環境，不會自動上傳或發布。使用前需以完整 commit SHA 固定 Action 版本，並確保 checkout 包含要比較的 commits。可用 `node cli.mjs init owner/repo@FULL_COMMIT_SHA` 產生範例 workflow；檢查後再提交。儲存庫的 verification workflow 會實際執行 Action 和測試；GitHub Code Scanning 的 SARIF 上傳與匯入仍須另行驗證。
