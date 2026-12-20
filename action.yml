@@ -1,5 +1,5 @@
 name: Aegis PR research scan
-description: Generate local, unreviewed candidate JSON and SARIF reports without publishing.
+description: Generate local, unreviewed JSON, SARIF and Markdown reports without publishing.
 inputs:
   base:
     description: Base commit SHA or Git ref available in the checked-out repository.
@@ -7,6 +7,10 @@ inputs:
   head:
     description: Head commit SHA or Git ref available in the checked-out repository.
     required: true
+  language:
+    description: Markdown report language, zh or en.
+    required: false
+    default: zh
 outputs:
   json-path:
     description: Path to the locally generated JSON report.
@@ -31,12 +35,13 @@ runs:
         AEGIS_ACTION_PATH: ${{ github.action_path }}
         AEGIS_BASE: ${{ inputs.base }}
         AEGIS_HEAD: ${{ inputs.head }}
+        AEGIS_LANG: ${{ inputs.language }}
       run: |
         set -euo pipefail
         report_dir="$(mktemp -d "${RUNNER_TEMP}/aegis-pr.XXXXXX")"
         node "$AEGIS_ACTION_PATH/cli.mjs" scan "$AEGIS_BASE" "$AEGIS_HEAD" "$report_dir/report.json"
         node "$AEGIS_ACTION_PATH/cli.mjs" sarif "$report_dir/report.json" "$report_dir/report.sarif"
-        node "$AEGIS_ACTION_PATH/cli.mjs" markdown "$report_dir/report.json" "$report_dir/report.md"
+        node "$AEGIS_ACTION_PATH/cli.mjs" markdown "$report_dir/report.json" "$report_dir/report.md" --lang "$AEGIS_LANG"
         printf 'json-path=%s\n' "$report_dir/report.json" >> "$GITHUB_OUTPUT"
         printf 'sarif-path=%s\n' "$report_dir/report.sarif" >> "$GITHUB_OUTPUT"
         printf 'markdown-path=%s\n' "$report_dir/report.md" >> "$GITHUB_OUTPUT"

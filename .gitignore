@@ -2,4 +2,8 @@
 *.tgz
 .env
 .env.*
+!.env.example
+dataset/
+collected/
+*.sarif
 coverage/

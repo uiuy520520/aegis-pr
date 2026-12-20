@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node run-tests.mjs"
+    "test": "node --test"
   },
   "bin": {
     "aegis-pr": "./cli.mjs"
