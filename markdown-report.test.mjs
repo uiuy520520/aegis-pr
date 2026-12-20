@@ -16,3 +16,7 @@ test('rejects unsupported language and malformed reports',()=>{
   assert.throws(()=>toMarkdown(report,'fr'));
   assert.throws(()=>toMarkdown({},'en'));
 });
+test('translates known limitation descriptions in Chinese reports',()=>{
+  const withLimitation={...report,limitations:['No vulnerability advisory lookup is performed.']};
+  assert.match(toMarkdown(withLimitation,'zh'),/未查詢漏洞公告/);
+});

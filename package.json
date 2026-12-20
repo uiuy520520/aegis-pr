@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "lint": "eslint *.mjs",
+    "format:check": "prettier --check cli.mjs ast-scan.mjs secret-scan.mjs local-scan.mjs ai-explain.mjs init-workflow.mjs markdown-report.mjs research-rules.mjs eslint.config.mjs"
   },
   "bin": {
     "aegis-pr": "./cli.mjs"
@@ -29,6 +31,7 @@
     "annotation.mjs",
     "local-scan.mjs",
     "ast-scan.mjs",
+    "research-rules.mjs",
     "secret-scan.mjs",
     "dependency-local.mjs",
     "lock-entries.mjs",
@@ -37,5 +40,9 @@
     "README.md",
     "doctor.mjs",
     "cross-file.mjs"
-  ]
+  ],
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "prettier": "3.10.3"
+  }
 }
