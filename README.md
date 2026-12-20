@@ -29,6 +29,10 @@ node cli.mjs review BASE HEAD review-output --lang zh
 
 完成後執行 `node cli.mjs packet-reference review-packet/manifest.json first.jsonl second.jsonl - reference.json`。輸出會列出意見不一致、僅一人審查及兩人都未審查的項目。若有分歧，第三人需以相同 `packet_id`、不同 `annotator_id` 填寫僅含分歧項目的 JSONL，再以該檔案取代上述 `-` 執行並使用新的輸出檔名。所有結果均為暫定參考；指紋僅檢查清單是否一致，不能證明標註者身分、獨立性或真實性。離線或非公開證據目前需另行管理，驗證器仍要求 HTTPS 證據連結。
 
+### 研究資料集審查包
+
+使用 `node cli.mjs research-packet prs.jsonl candidates.jsonl snapshot-audit.json reviewer_a reviewer_b new-directory`，可將 PR 清單、候選及本機快照檢查結果納入同一份清單，再沿用 `packet-reference`。每個候選須有唯一 ID，且其 PR 的 base、head 必須和 PR 清單一致；快照檢查需涵蓋同一批 PR。缺少證據行號時標示為僅有 hunk 起點或僅有檔案，不把 hunk 起點當作證據行號。沒有候選的 PR 仍列在清單中，但不代表它已經過人工審查。快照狀態只反映輸入報告所做的本機中繼資料檢查，不代表檔案內容完整或已與 GitHub 比對。
+
 ## GitHub Action
 
 Action 接受 `base`、`head` 與可選的 `language`（`zh` 或 `en`），輸出 `json-path`、`sarif-path` 和 `markdown-path`。報告留在執行環境，不會自動上傳或發布。使用前需以完整 commit SHA 固定 Action 版本，並確保 checkout 包含要比較的 commits。可用 `node cli.mjs init owner/repo@FULL_COMMIT_SHA` 產生範例 workflow；檢查後再提交。儲存庫的 verification workflow 會實際執行 Action 和測試；GitHub Code Scanning 的 SARIF 上傳與匯入仍須另行驗證。

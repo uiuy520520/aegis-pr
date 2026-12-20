@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test",
     "lint": "eslint *.mjs",
-    "format:check": "prettier --check cli.mjs ast-scan.mjs secret-scan.mjs local-scan.mjs ai-explain.mjs init-workflow.mjs markdown-report.mjs research-rules.mjs review-packet.mjs eslint.config.mjs"
+    "format:check": "prettier --check cli.mjs ast-scan.mjs secret-scan.mjs local-scan.mjs ai-explain.mjs init-workflow.mjs markdown-report.mjs research-rules.mjs review-packet.mjs research-packet.mjs eslint.config.mjs"
   },
   "bin": {
     "aegis-pr": "./cli.mjs"
@@ -29,6 +29,7 @@
     "evaluate.mjs",
     "reference-builder.mjs",
     "review-packet.mjs",
+    "research-packet.mjs",
     "annotation.mjs",
     "local-scan.mjs",
     "ast-scan.mjs",
